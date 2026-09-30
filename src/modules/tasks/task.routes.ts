@@ -12,22 +12,39 @@ import {
 
 const router = Router();
 
+// All task routes require authentication
 router.use(authenticate);
 
-router.post("/:projectId/tasks", createTaskController);
+// Create task
+router.post(
+  "/:projectId/tasks",
+  createTaskController,
+);
 
-router.get("/:projectId/tasks", getTasksController);
+// Get all tasks for a project
+// Supports:
+// ?page=1&limit=10
+// ?status=TODO
+// ?priority=HIGH
+// ?status=IN_PROGRESS&priority=HIGH&page=1&limit=10
+router.get(
+  "/:projectId/tasks",
+  getTasksController,
+);
 
+// Get single task
 router.get(
   "/:projectId/tasks/:taskId",
   getTaskController,
 );
 
+// Update task
 router.patch(
   "/:projectId/tasks/:taskId",
   updateTaskController,
 );
 
+// Delete task
 router.delete(
   "/:projectId/tasks/:taskId",
   deleteTaskController,

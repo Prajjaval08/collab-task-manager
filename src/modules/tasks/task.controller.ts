@@ -101,11 +101,120 @@ export const getTasksController = async (
     });
   }
 
-  const tasks = await getTasksByProject(projectId);
+  const {
+    status,
+    priority,
+    page = "1",
+    limit = "10",
+  } = req.query;
+
+  const parsedPage = Number(page);
+  const parsedLimit = Number(limit);
+
+  if (
+    !Number.isInteger(parsedPage) ||
+    !Number.isInteger(parsedLimit) ||
+    parsedPage < 1 ||
+    parsedLimit < 1 ||
+    parsedLimit > 100
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid pagination parameters",
+    });
+  }
+
+  const validStatuses = [
+    "TODO",
+    "IN_PROGRESS",
+    "DONE",
+  ] as const;
+
+  const validPriorities = [
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+  ] as const;
+
+  /*
+   * Validate status
+   */
+  if (
+    status !== undefined &&
+    (
+      Array.isArray(status) ||
+      !validStatuses.includes(
+        status as (typeof validStatuses)[number],
+      )
+    )
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid task status",
+    });
+  }
+
+  /*
+   * Validate priority
+   */
+  if (
+    priority !== undefined &&
+    (
+      Array.isArray(priority) ||
+      !validPriorities.includes(
+        priority as (typeof validPriorities)[number],
+      )
+    )
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid task priority",
+    });
+  }
+
+  /*
+   * Convert query parameters to typed values.
+   *
+   * We deliberately don't pass undefined properties
+   * because exactOptionalPropertyTypes is enabled.
+   */
+  const taskStatus =
+    typeof status === "string"
+      ? (status as "TODO" | "IN_PROGRESS" | "DONE")
+      : undefined;
+
+  const taskPriority =
+    typeof priority === "string"
+      ? (priority as "LOW" | "MEDIUM" | "HIGH")
+      : undefined;
+
+  const options = {
+    page: parsedPage,
+    limit: parsedLimit,
+
+    ...(taskStatus !== undefined && {
+      status: taskStatus,
+    }),
+
+    ...(taskPriority !== undefined && {
+      priority: taskPriority,
+    }),
+  };
+
+  const result = await getTasksByProject(
+    projectId,
+    options,
+  );
 
   return res.status(200).json({
     success: true,
-    data: tasks,
+    data: result.tasks,
+    pagination: {
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
+      totalPages: result.totalPages,
+    },
   });
 };
 
@@ -148,7 +257,10 @@ export const getTaskController = async (
     });
   }
 
-  const task = await getTaskById(taskId, projectId);
+  const task = await getTaskById(
+    taskId,
+    projectId,
+  );
 
   if (!task) {
     return res.status(404).json({
@@ -202,7 +314,10 @@ export const updateTaskController = async (
     });
   }
 
-  const task = await getTaskById(taskId, projectId);
+  const task = await getTaskById(
+    taskId,
+    projectId,
+  );
 
   if (!task) {
     return res.status(404).json({
@@ -211,14 +326,34 @@ export const updateTaskController = async (
     });
   }
 
-  const { title, description, status, priority } = req.body;
-
-  const updated = await updateTask(taskId, projectId, {
+  const {
     title,
     description,
     status,
     priority,
-  });
+  } = req.body;
+
+  const updated = await updateTask(
+    taskId,
+    projectId,
+    {
+      ...(title !== undefined && {
+        title,
+      }),
+
+      ...(description !== undefined && {
+        description,
+      }),
+
+      ...(status !== undefined && {
+        status,
+      }),
+
+      ...(priority !== undefined && {
+        priority,
+      }),
+    },
+  );
 
   return res.status(200).json({
     success: true,
@@ -266,7 +401,10 @@ export const deleteTaskController = async (
     });
   }
 
-  const task = await getTaskById(taskId, projectId);
+  const task = await getTaskById(
+    taskId,
+    projectId,
+  );
 
   if (!task) {
     return res.status(404).json({
@@ -275,7 +413,10 @@ export const deleteTaskController = async (
     });
   }
 
-  await deleteTask(taskId, projectId);
+  await deleteTask(
+    taskId,
+    projectId,
+  );
 
   return res.status(200).json({
     success: true,

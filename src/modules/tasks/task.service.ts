@@ -13,6 +13,13 @@ interface UpdateTaskInput {
   priority?: "LOW" | "MEDIUM" | "HIGH";
 }
 
+interface GetTasksOptions {
+  status?: "TODO" | "IN_PROGRESS" | "DONE";
+  priority?: "LOW" | "MEDIUM" | "HIGH";
+  page: number;
+  limit: number;
+}
+
 export const createTask = async ({
   title,
   description,
@@ -27,15 +34,42 @@ export const createTask = async ({
   });
 };
 
-export const getTasksByProject = async (projectId: string) => {
-  return prisma.task.findMany({
-    where: {
-      projectId,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
+export const getTasksByProject = async (
+  projectId: string,
+  options: GetTasksOptions,
+) => {
+  const { status, priority, page, limit } = options;
+
+  const where = {
+    projectId,
+    ...(status ? { status } : {}),
+    ...(priority ? { priority } : {}),
+  };
+
+  const skip = (page - 1) * limit;
+
+  const [tasks, total] = await Promise.all([
+    prisma.task.findMany({
+      where,
+      orderBy: {
+        createdAt: "desc",
+      },
+      skip,
+      take: limit,
+    }),
+
+    prisma.task.count({
+      where,
+    }),
+  ]);
+
+  return {
+    tasks,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
 };
 
 export const getTaskById = async (
