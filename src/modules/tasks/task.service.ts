@@ -89,15 +89,23 @@ export const updateTask = async (
   projectId: string,
   data: UpdateTaskInput,
 ) => {
-  const result = await prisma.task.updateMany({
+  const task = await prisma.task.findFirst({
     where: {
       id: taskId,
       projectId,
     },
-    data,
   });
 
-  return result;
+  if (!task) {
+    return null;
+  }
+
+  return prisma.task.update({
+    where: {
+      id: taskId,
+    },
+    data,
+  });
 };
 
 export const deleteTask = async (
