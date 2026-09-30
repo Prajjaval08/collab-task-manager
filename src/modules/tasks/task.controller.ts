@@ -33,12 +33,15 @@ export const createTaskController = async (
     });
   }
 
-  if (!title) {
-    return res.status(400).json({
-      success: false,
-      message: "Task title is required",
-    });
-  }
+  if (
+  typeof title !== "string" ||
+  title.trim().length === 0
+) {
+  return res.status(400).json({
+    success: false,
+    message: "Task title is required",
+  });
+}
 
   const project = await prisma.project.findFirst({
     where: {
@@ -55,10 +58,10 @@ export const createTaskController = async (
   }
 
   const task = await createTask({
-    title,
-    description,
-    projectId,
-  });
+  title: title.trim(),
+  description,
+  projectId,
+});
 
   return res.status(201).json({
     success: true,

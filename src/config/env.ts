@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 const getEnv = (key: string): string => {
   const value = process.env[key];
 
@@ -14,16 +16,16 @@ export const env = {
   port: Number(process.env.PORT ?? 5000),
 
   database: {
-    url: process.env.DATABASE_URL ?? "",
+    url: getEnv("DATABASE_URL"),
   },
 
   redis: {
-    url: process.env.REDIS_URL ?? "",
+    url: getEnv("REDIS_URL"),
   },
 
   jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET ?? "",
-    refreshSecret: process.env.JWT_REFRESH_SECRET ?? "",
+    accessSecret: getEnv("JWT_ACCESS_SECRET"),
+    refreshSecret: getEnv("JWT_REFRESH_SECRET"),
   },
 
   cors: {
@@ -32,5 +34,3 @@ export const env = {
 
   logLevel: process.env.LOG_LEVEL ?? "info",
 };
-
-export { getEnv };

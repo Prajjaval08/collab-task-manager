@@ -1,11 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET;
-
-if (!JWT_SECRET) {
-  throw new Error("JWT_SECRET is not configured");
-}
+import { env } from "../config/env.js";
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -38,7 +34,7 @@ export const authenticate = (
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, env.jwt.accessSecret);
 
     if (
       typeof decoded !== "object" ||

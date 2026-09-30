@@ -1,4 +1,5 @@
 import prisma from "../../config/prisma.js";
+import redisClient from "../../config/redis.js";
 
 interface CreateTaskInput {
   title: string;
@@ -20,34 +21,113 @@ interface GetTasksOptions {
   limit: number;
 }
 
+/*
+ * Creates a unique Redis key for each
+ * project + filter + pagination combination.
+ */
+const getTasksCacheKey = (
+  projectId: string,
+  options: GetTasksOptions,
+) => {
+  const status = options.status ?? "ALL";
+  const priority = options.priority ?? "ALL";
+
+  return `tasks:project:${projectId}:page:${options.page}:limit:${options.limit}:status:${status}:priority:${priority}`;
+};
+
+/*
+ * Invalidates all cached task queries for a project.
+ *
+ * We use SCAN instead of KEYS because SCAN is safer
+ * for production Redis usage.
+ */
+const invalidateProjectTaskCache = async (
+  projectId: string,
+) => {
+  const pattern = `tasks:project:${projectId}:*`;
+
+  let cursor = "0";
+
+  do {
+    const result = await redisClient.scan(cursor, {
+      MATCH: pattern,
+      COUNT: 100,
+    });
+
+    cursor = result.cursor;
+
+    if (result.keys.length > 0) {
+      await redisClient.del(result.keys);
+    }
+  } while (cursor !== "0");
+};
 export const createTask = async ({
   title,
   description,
   projectId,
 }: CreateTaskInput) => {
-  return prisma.task.create({
+  const task = await prisma.task.create({
     data: {
       title,
       description: description ?? null,
       projectId,
     },
   });
+
+  // Task list cache is now stale.
+  await invalidateProjectTaskCache(projectId);
+
+  return task;
 };
 
 export const getTasksByProject = async (
   projectId: string,
   options: GetTasksOptions,
 ) => {
-  const { status, priority, page, limit } = options;
+  const cacheKey = getTasksCacheKey(
+    projectId,
+    options,
+  );
+
+  /*
+   * 1. Try Redis first
+   */
+  const cached = await redisClient.get(cacheKey);
+
+  if (cached) {
+    console.log(`Redis cache HIT: ${cacheKey}`);
+
+    return JSON.parse(cached) as {
+      tasks: Awaited<
+        ReturnType<typeof prisma.task.findMany>
+      >;
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    };
+  }
+
+  console.log(`Redis cache MISS: ${cacheKey}`);
+
+  const {
+    status,
+    priority,
+    page,
+    limit,
+  } = options;
 
   const where = {
     projectId,
-    ...(status ? { status } : {}),
-    ...(priority ? { priority } : {}),
+    ...(status !== undefined && { status }),
+    ...(priority !== undefined && { priority }),
   };
 
   const skip = (page - 1) * limit;
 
+  /*
+   * 2. Query PostgreSQL
+   */
   const [tasks, total] = await Promise.all([
     prisma.task.findMany({
       where,
@@ -63,13 +143,24 @@ export const getTasksByProject = async (
     }),
   ]);
 
-  return {
+  const result = {
     tasks,
     total,
     page,
     limit,
     totalPages: Math.ceil(total / limit),
   };
+
+  /*
+   * 3. Store result in Redis
+   *
+   * Cache for 60 seconds.
+   */
+  await redisClient.set(cacheKey, JSON.stringify(result), {
+    EX: 60,
+  });
+
+  return result;
 };
 
 export const getTaskById = async (
@@ -89,33 +180,37 @@ export const updateTask = async (
   projectId: string,
   data: UpdateTaskInput,
 ) => {
-  const task = await prisma.task.findFirst({
-    where: {
-      id: taskId,
-      projectId,
-    },
-  });
-
-  if (!task) {
-    return null;
-  }
-
-  return prisma.task.update({
+  const task = await prisma.task.update({
     where: {
       id: taskId,
     },
     data,
   });
+
+  /*
+   * The task changed, so cached task lists
+   * for this project must be removed.
+   */
+  await invalidateProjectTaskCache(projectId);
+
+  return task;
 };
 
 export const deleteTask = async (
   taskId: string,
   projectId: string,
 ) => {
-  return prisma.task.deleteMany({
+  const result = await prisma.task.deleteMany({
     where: {
       id: taskId,
       projectId,
     },
   });
+
+  /*
+   * The task list changed.
+   */
+  await invalidateProjectTaskCache(projectId);
+
+  return result;
 };

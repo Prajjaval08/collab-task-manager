@@ -2,13 +2,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import prisma from "../../config/prisma.js";
+import { env } from "../../config/env.js";
 import { LoginInput, RegisterInput } from "./auth.types.js";
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-if (!JWT_SECRET) {
-  throw new Error("JWT_SECRET is not configured");
-}
 
 export const registerUser = async (data: RegisterInput) => {
   const existingUser = await prisma.user.findUnique({
@@ -65,9 +60,9 @@ export const loginUser = async (data: LoginInput) => {
       sub: user.id,
       email: user.email,
     },
-    JWT_SECRET,
+    env.jwt.accessSecret,
     {
-      expiresIn: "1d",
+      expiresIn: "15m",
     },
   );
 
