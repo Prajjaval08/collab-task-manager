@@ -19,6 +19,13 @@ export const getUsers = async () => {
     orderBy: {
       createdAt: "desc",
     },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
 
   return users;
@@ -28,6 +35,13 @@ export const getUserById = async (id: string) => {
   const user = await prisma.user.findUnique({
     where: {
       id,
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      createdAt: true,
+      updatedAt: true,
     },
   });
 

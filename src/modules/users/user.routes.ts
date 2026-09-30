@@ -1,5 +1,7 @@
 import { Router } from "express";
 
+import { authenticate } from "../../middleware/auth.middleware.js";
+
 import {
   createUserController,
   getUserByIdController,
@@ -10,8 +12,8 @@ const router = Router();
 
 router.post("/", createUserController);
 
-router.get("/", getUsersController);
+router.get("/", authenticate, getUsersController);
 
-router.get("/:id", getUserByIdController);
+router.get("/:id", authenticate, getUserByIdController);
 
 export default router;
