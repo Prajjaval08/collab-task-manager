@@ -40,26 +40,36 @@ const getTasksCacheKey = (
  *
  * We use SCAN instead of KEYS because SCAN is safer
  * for production Redis usage.
+ *
+ * Best-effort: invalidation failures are logged and do not
+ * fail the PostgreSQL mutation that already succeeded.
  */
 const invalidateProjectTaskCache = async (
   projectId: string,
 ) => {
-  const pattern = `tasks:project:${projectId}:*`;
+  try {
+    const pattern = `tasks:project:${projectId}:*`;
 
-  let cursor = "0";
+    let cursor = "0";
 
-  do {
-    const result = await redisClient.scan(cursor, {
-      MATCH: pattern,
-      COUNT: 100,
-    });
+    do {
+      const result = await redisClient.scan(cursor, {
+        MATCH: pattern,
+        COUNT: 100,
+      });
 
-    cursor = result.cursor;
+      cursor = result.cursor;
 
-    if (result.keys.length > 0) {
-      await redisClient.del(result.keys);
-    }
-  } while (cursor !== "0");
+      if (result.keys.length > 0) {
+        await redisClient.del(result.keys);
+      }
+    } while (cursor !== "0");
+  } catch (error) {
+    console.error(
+      "Redis cache invalidation failed:",
+      error,
+    );
+  }
 };
 export const createTask = async ({
   title,
