@@ -11,6 +11,14 @@ import apiRoutes from "./routes/index.js";
 const app = express();
 
 /*
+ * Hosts like Render terminate TLS at a proxy and forward
+ * requests with X-Forwarded-For. Trust the first proxy hop
+ * so req.ip reflects the real client — express-rate-limit
+ * requires this to attribute limits correctly.
+ */
+app.set("trust proxy", 1);
+
+/*
  * Security headers (helmet)
  */
 app.use(helmet());
