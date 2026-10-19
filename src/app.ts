@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -11,11 +13,14 @@ import apiRoutes from "./routes/index.js";
 const app = express();
 
 /*
- * Hosts like Render terminate TLS at a proxy and forward
- * requests with X-Forwarded-For. Trust the first proxy hop
- * so req.ip reflects the real client — express-rate-limit
- * requires this to attribute limits correctly.
+ * Serve the SPA frontend from the repo-root public/ directory.
+ *
+ * import.meta.url always resolves to this file's own location,
+ * so the same expression works when running from src (tsx)
+ * and from dist (node).
  */
+const publicDir = fileURLToPath(new URL("../public", import.meta.url));
+
 app.set("trust proxy", 1);
 
 /*
@@ -33,6 +38,13 @@ app.use(
 );
 
 app.use(express.json());
+
+/*
+ * Static frontend. Mounted before the API routes so "/" serves
+ * the SPA; express.static only responds when a matching file
+ * exists, everything else falls through to the API + 404.
+ */
+app.use(express.static(publicDir));
 
 /*
  * Rate limiting.
