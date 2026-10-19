@@ -100,25 +100,33 @@ export const getTasksByProject = async (
   );
 
   /*
-   * 1. Try Redis first
+   * 1. Try Redis first.
+   *
+   * Best-effort: if Redis is unavailable we log the failure
+   * and fall through to PostgreSQL instead of failing
+   * the request.
    */
-  const cached = await redisClient.get(cacheKey);
+  try {
+    const cached = await redisClient.get(cacheKey);
 
-  if (cached) {
-    console.log(`Redis cache HIT: ${cacheKey}`);
+    if (cached) {
+      console.log(`Redis cache HIT: ${cacheKey}`);
 
-    return JSON.parse(cached) as {
-      tasks: Awaited<
-        ReturnType<typeof prisma.task.findMany>
-      >;
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
-    };
+      return JSON.parse(cached) as {
+        tasks: Awaited<
+          ReturnType<typeof prisma.task.findMany>
+        >;
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
+    }
+
+    console.log(`Redis cache MISS: ${cacheKey}`);
+  } catch (error) {
+    console.error("Redis cache read failed:", error);
   }
-
-  console.log(`Redis cache MISS: ${cacheKey}`);
 
   const {
     status,
@@ -165,10 +173,17 @@ export const getTasksByProject = async (
    * 3. Store result in Redis
    *
    * Cache for 60 seconds.
+   *
+   * Best-effort: a cache write failure must not fail
+   * a request that already has correct data.
    */
-  await redisClient.set(cacheKey, JSON.stringify(result), {
-    EX: 60,
-  });
+  try {
+    await redisClient.set(cacheKey, JSON.stringify(result), {
+      EX: 60,
+    });
+  } catch (error) {
+    console.error("Redis cache write failed:", error);
+  }
 
   return result;
 };
