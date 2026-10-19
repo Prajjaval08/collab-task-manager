@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Collab Task Manager — plan projects, move tasks, ship together." />
+  <title>Collab — Task Manager</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a78bfa'/%3E%3Cstop offset='.5' stop-color='%23f0abfc'/%3E%3Cstop offset='1' stop-color='%2367e8f9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="orbs" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+  </div>
+
+  <div id="app">
+    <!-- ============ AUTH VIEW ============ -->
+    <section id="auth-view" class="auth-wrap" hidden>
+      <div class="auth-card glass">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-name">Collab</span>
+        </div>
+        <p class="tagline">Plan projects. Move tasks. Ship together.</p>
+
+        <div class="tabs" role="tablist">
+          <button type="button" id="tab-login" class="tab active" role="tab">Log in</button>
+          <button type="button" id="tab-register" class="tab" role="tab">Sign up</button>
+        </div>
+
+        <form id="login-form" class="auth-form" autocomplete="on">
+          <label class="field">
+            <span>Email</span>
+            <input type="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input type="password" name="password" placeholder="••••••••" required autocomplete="current-password" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Log in</button>
+        </form>
+
+        <form id="register-form" class="auth-form" autocomplete="on" hidden>
+          <label class="field">
+            <span>Name</span>
+            <input type="text" name="name" placeholder="Ada Lovelace" autocomplete="name" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input type="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input type="password" name="password" placeholder="Make it a good one" required minlength="6" autocomplete="new-password" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Create account</button>
+        </form>
+
+        <p id="auth-error" class="form-error" hidden></p>
+      </div>
+      <p class="foot-note">Free forever for your side quests.</p>
+    </section>
+
+    <!-- ============ DASHBOARD VIEW ============ -->
+    <section id="dash-view" hidden>
+      <header class="topbar glass">
+        <div class="brand brand-sm">
+          <span class="brand-mark"></span>
+          <span class="brand-name">Collab</span>
+        </div>
+        <div class="topbar-right">
+          <span id="user-chip" class="user-chip" title=""></span>
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Log out</button>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="sidebar glass">
+          <div class="sidebar-head">
+            <h2>Projects</h2>
+            <span id="project-count" class="count-pill">0</span>
+          </div>
+          <ul id="project-list" class="project-list"></ul>
+          <form id="project-form" class="project-form">
+            <input type="text" id="project-name" placeholder="New project name…" maxlength="80" required />
+            <button type="submit" class="btn btn-primary btn-sm" title="Create project">+</button>
+          </form>
+          <p id="project-error" class="form-error" hidden></p>
+        </aside>
+
+        <main class="board-area">
+          <div id="board-empty" class="empty-state glass">
+            <div class="empty-icon">◈</div>
+            <h3>No project selected</h3>
+            <p>Pick a project from the sidebar — or create one — to start moving tasks.</p>
+          </div>
+
+          <div id="board-wrap" hidden>
+            <div class="board-head">
+              <div>
+                <h2 id="board-title">Project</h2>
+                <p id="board-sub" class="muted"></p>
+              </div>
+              <div class="board-actions">
+                <div id="priority-filter" class="filter-pills" role="group" aria-label="Filter by priority">
+                  <button type="button" data-priority="ALL" class="pill active">All</button>
+                  <button type="button" data-priority="LOW" class="pill">Low</button>
+                  <button type="button" data-priority="MEDIUM" class="pill">Medium</button>
+                  <button type="button" data-priority="HIGH" class="pill">High</button>
+                </div>
+                <button type="button" id="new-task-btn" class="btn btn-primary btn-sm">+ New task</button>
+              </div>
+            </div>
+            <div id="board" class="board"></div>
+          </div>
+        </main>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ TASK MODAL ============ -->
+  <div id="task-modal" class="modal-overlay" hidden>
+    <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+      <h3 id="task-modal-title">New task</h3>
+      <form id="task-form">
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="task-title" placeholder="What needs doing?" maxlength="200" required />
+        </label>
+        <label class="field">
+          <span>Description <em class="muted">(optional)</em></span>
+          <textarea id="task-desc" rows="3" placeholder="Add some context…" maxlength="2000"></textarea>
+        </label>
+        <p class="hint">Starts in <strong>To do</strong> with <strong>Medium</strong> priority — tweak it on the card after.</p>
+        <div class="modal-actions">
+          <button type="button" id="task-cancel" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create task</button>
+        </div>
+      </form>
+      <p id="task-error" class="form-error" hidden></p>
+    </div>
+  </div>
+
+  <!-- ============ CONFIRM MODAL ============ -->
+  <div id="confirm-modal" class="modal-overlay" hidden>
+    <div class="modal glass modal-sm" role="dialog" aria-modal="true">
+      <h3>Delete task?</h3>
+      <p class="muted" id="confirm-text">This can't be undone.</p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel" class="btn btn-ghost">Keep it</button>
+        <button type="button" id="confirm-yes" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
