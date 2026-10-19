@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 
 import prisma from "../../config/prisma.js";
 import { env } from "../../config/env.js";
+import { AppError } from "../../utils/app-error.js";
 import { LoginInput, RegisterInput } from "./auth.types.js";
 
 export const registerUser = async (data: RegisterInput) => {
@@ -13,7 +14,7 @@ export const registerUser = async (data: RegisterInput) => {
   });
 
   if (existingUser) {
-    throw new Error("User with this email already exists");
+    throw new AppError("User with this email already exists", 409);
   }
 
   const hashedPassword = await bcrypt.hash(data.password, 12);
@@ -43,7 +44,7 @@ export const loginUser = async (data: LoginInput) => {
   });
 
   if (!user || !user.password) {
-    throw new Error("Invalid email or password");
+    throw new AppError("Invalid email or password", 401);
   }
 
   const passwordMatches = await bcrypt.compare(
@@ -52,7 +53,7 @@ export const loginUser = async (data: LoginInput) => {
   );
 
   if (!passwordMatches) {
-    throw new Error("Invalid email or password");
+    throw new AppError("Invalid email or password", 401);
   }
 
   const token = jwt.sign(
