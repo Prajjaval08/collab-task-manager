@@ -1,0 +1,35 @@
+# Render Blueprint for Collab Task Manager
+# Deploy via the Render dashboard: New -> Blueprint -> select this repo.
+# Fill in DATABASE_URL (Neon) and REDIS_URL (Upstash) when prompted.
+
+services:
+  - type: web
+    name: collab-task-manager
+    runtime: node
+    plan: free
+    # Prisma client is git-ignored, so generate it at build time.
+    # migrate deploy applies prisma/migrations to the Neon database.
+    # NOTE: the Prisma config file is prisma7.config.ts, hence --config.
+    buildCommand: npm install && npx prisma generate --config prisma7.config.ts && npm run build && npx prisma migrate deploy --config prisma7.config.ts
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Paste the pooled connection string from your Neon project dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Paste the rediss:// URL from your Upstash Redis dashboard.
+      - key: REDIS_URL
+        sync: false
+      # Render generates strong random values on first deploy.
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Set to your frontend origin when you have one; Postman testing
+      # does not need CORS, so a placeholder is fine for now.
+      - key: CORS_ORIGIN
+        value: https://your-frontend-url.com
